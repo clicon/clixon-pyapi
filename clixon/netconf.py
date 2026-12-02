@@ -153,16 +153,19 @@ def rpc_config_set(
             root.rpc.edit_config.config.create("devices", attributes=CONTROLLER_NS)
             logger.debug("Created configuration node devices.")
 
-        for device in config.devices.device:
+        # devices may have no device children, or devices without a name,
+        # when the config was fetched with a depth limit
+        for device in config.devices.get_elements("device"):
+            name = device.find("name")
+            name = name.get_data() if name is not None else "<unknown>"
+
             if device.find_modified():
                 logger.debug(
-                    f"Modifications found on device {device.name.get_data()}, added to configuration."
+                    f"Modifications found on device {name}, added to configuration."
                 )
                 root.rpc.edit_config.config.devices.add(device)
             else:
-                logger.debug(
-                    f"No modifications found on device {device.name.get_data()}"
-                )
+                logger.debug(f"No modifications found on device {name}")
 
     return root
 

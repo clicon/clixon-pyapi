@@ -4,6 +4,7 @@ import pytest
 
 from clixon import netconf
 from clixon.element import Element
+from clixon.parser import parse_string
 
 user = getpass.getuser()
 
@@ -599,3 +600,18 @@ def test_rpc_config_get_with_depth():
     root = netconf.rpc_config_get(xpath="/devices", depth=2)
 
     assert root.dumps() == xmlstr
+
+
+def test_rpc_config_set_depth_limited_devices():
+    """
+    Test rpc_config_set with devices cut off by a depth-limited get-config.
+    """
+
+    for inner in ["", "<device/><device/>"]:
+        config = parse_string(
+            f'<data><devices xmlns="http://clicon.org/controller">{inner}</devices></data>'
+        ).data
+
+        root = netconf.rpc_config_set(config, user="nisse")
+
+        assert root.rpc.edit_config.config.devices.get_elements("device") == []
