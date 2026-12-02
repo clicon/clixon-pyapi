@@ -615,3 +615,13 @@ def test_rpc_config_set_depth_limited_devices():
         root = netconf.rpc_config_set(config, user="nisse")
 
         assert root.rpc.edit_config.config.devices.get_elements("device") == []
+
+
+def test_rpc_config_get_with_depth_zero():
+    """
+    Test that depth 0 is sent as is.
+    """
+
+    root = netconf.rpc_config_get(xpath="/devices", depth=0)
+
+    assert 'cl:depth="0"' in root.dumps()

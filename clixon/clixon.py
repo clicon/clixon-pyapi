@@ -238,7 +238,7 @@ class Clixon:
         :type xpath: Optional[str]
         :param namespaces: Dict of namespace prefixes to URIs for xpath (optional)
         :type namespaces: Optional[dict]
-        :param depth: Number of XML levels to fetch (optional). Empty elements, which
+        :param depth: Number of XML levels to fetch (optional, sent to Clixon as is). Empty elements, which
             may have been cut off, are not written back unless filled in.
         :type depth: Optional[int]
         :return: Root object (if path is None) or element at path (if path is provided). Returns None if path is invalid.
@@ -259,7 +259,13 @@ class Clixon:
         data = read(self.__socket, pp)
 
         self.__handle_errors(data)
-        self.__root = parse_string(data).rpc_reply.data
+        reply = parse_string(data).rpc_reply
+
+        # The reply may have no <data> element, e.g. with depth 0
+        self.__root = reply.find("data")
+        if self.__root is None:
+            reply.create("data")
+            self.__root = reply.data
 
         if depth is not None:
             mark_truncated(self.__root)

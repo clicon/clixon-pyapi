@@ -23,9 +23,9 @@ def get_service_depth(module) -> Optional[int]:
 
     :param module: Loaded module
     :type module: module
-    :return: Depth, a positive integer, or None
+    :return: Depth, an integer >= 0, or None if not set
     :rtype: Optional[int]
-    :raises ValueError: If SERVICE_DEPTH is not a positive integer
+    :raises ValueError: If SERVICE_DEPTH is not an integer >= 0
 
     """
 
@@ -34,9 +34,9 @@ def get_service_depth(module) -> Optional[int]:
     if depth is None:
         return None
 
-    if isinstance(depth, bool) or not isinstance(depth, int) or depth < 1:
+    if isinstance(depth, bool) or not isinstance(depth, int) or depth < 0:
         raise ValueError(
-            f"SERVICE_DEPTH in {module} must be a positive integer, got {depth!r}"
+            f"SERVICE_DEPTH in {module} must be an integer >= 0, got {depth!r}"
         )
 
     return depth
@@ -49,6 +49,7 @@ def get_module_root(cd: Clixon, module) -> object:
     If the module sets SERVICE_XPATH and SERVICE_NAMESPACES, only that part of
     the config is fetched. If the module sets SERVICE_DEPTH, the config is
     fetched with that depth (see rpc_config_get for how it is counted).
+    SERVICE_DEPTH is sent to Clixon as is, 0 included.
 
     In both cases the whole /ctrl:services tree is fetched with a separate
     get-config, without depth, and added to the root, so services are always

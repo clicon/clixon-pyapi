@@ -99,7 +99,7 @@ def test_service_depth_with_services_xpath():
     assert cd.calls == [("/ctrl:services", None), ("/services", 2)]
 
 
-@pytest.mark.parametrize("depth", [0, -1, "2", True, 1.5])
+@pytest.mark.parametrize("depth", [-1, "2", True, False, 1.5, 0.0])
 def test_service_depth_invalid(depth):
     module = Module()
     module.SERVICE_DEPTH = depth
@@ -146,3 +146,18 @@ def test_service_xpath_without_namespaces_is_ignored(caplog):
     get_module_root(cd, module)
 
     assert cd.calls == [("/", None)]
+
+
+def test_service_depth_zero_is_sent():
+    cd = FakeClixon({"/ctrl:services": SERVICES})
+    root = get_module_root(cd, _module("/devices", {}, depth=0))
+
+    assert cd.calls == [("/ctrl:services", None), ("/devices", 0)]
+    assert root.services.b.name == "y"
+
+
+def test_service_depth_zero_without_xpath():
+    cd = FakeClixon({"/ctrl:services": SERVICES})
+    get_module_root(cd, _module(depth=0))
+
+    assert cd.calls == [("/ctrl:services", None), ("/", 0)]
