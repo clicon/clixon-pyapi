@@ -176,7 +176,7 @@ def test_module_root_missing_namespace(fake_socket):
     assert fake_socket["sent"] == []
 
 
-@pytest.mark.parametrize("depth", [0, -1, "2", 1.5, True])
+@pytest.mark.parametrize("depth", ["2", 1.5, True])
 def test_module_root_invalid_depth(fake_socket, depth):
     module = SimpleNamespace(__name__="m", SERVICE_DEPTH=depth)
 
@@ -254,3 +254,23 @@ def test_rpc_config_set_without_modified_only_sends_all(fake_socket):
     root = make_clixon().get_root()
 
     assert "nacm" in rpc_config_set(root).dumps()
+
+
+def test_module_root_depth_zero_only_services(fake_socket):
+    fake_socket["replies"] = [SERVICES_REPLY]
+    module = SimpleNamespace(__name__="m", SERVICE_DEPTH=0)
+
+    root = _get_module_root(make_clixon(), module)
+
+    assert len(fake_socket["sent"]) == 1
+    assert service_names(root) == ["services"]
+    assert root.services.test.opt.get_data() == "full"
+
+
+def test_module_root_depth_minus_one_passed_through(fake_socket):
+    fake_socket["replies"] = [SERVICES_REPLY, FILTERED_REPLY]
+    module = SimpleNamespace(__name__="m", SERVICE_DEPTH=-1)
+
+    _get_module_root(make_clixon(), module)
+
+    assert 'cl:depth="-1"' in fake_socket["sent"][1]

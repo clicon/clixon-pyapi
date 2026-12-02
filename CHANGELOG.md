@@ -28,6 +28,8 @@
     first the full `/ctrl:services` tree, then the filtered and depth-limited
     config. The full services tree replaces any partial services tree in the
     result, so modules always see all services.
+  * `SERVICE_DEPTH = 0` gives the module only the full services tree, without
+    a second get-config. `-1` means all levels.
   * `SERVICE_NAMESPACES` is now optional. Previously `SERVICE_XPATH` was
     silently ignored unless `SERVICE_NAMESPACES` was also set. Every prefix in
     `SERVICE_XPATH` other than `ctrl` must be declared in `SERVICE_NAMESPACES`,

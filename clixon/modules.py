@@ -61,12 +61,9 @@ def _get_module_root(cd: Clixon, module: object) -> object:
     if not xpath and depth is None:
         return cd.get_root()
 
-    if depth is not None and (
-        isinstance(depth, bool) or not isinstance(depth, int) or depth < 1
-    ):
+    if depth is not None and (isinstance(depth, bool) or not isinstance(depth, int)):
         raise ModuleError(
-            f"Module {name}: SERVICE_DEPTH must be a positive integer, "
-            f"got {depth!r}"
+            f"Module {name}: SERVICE_DEPTH must be an integer, got {depth!r}"
         )
 
     if not xpath:

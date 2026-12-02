@@ -262,7 +262,11 @@ class Clixon:
             services_root = self.__get_config(xpath="/services")
             services = services_root.get_elements("services")
 
-        root = self.__get_config(xpath=xpath, namespaces=namespaces, depth=depth)
+        if include_services and depth == 0:
+            # depth=0 returns no data, so only the services tree is needed
+            root = services_root
+        else:
+            root = self.__get_config(xpath=xpath, namespaces=namespaces, depth=depth)
 
         if include_services:
             root.delete("services")
