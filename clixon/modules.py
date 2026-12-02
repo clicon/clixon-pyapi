@@ -13,6 +13,51 @@ from clixon.exceptions import ModuleError
 
 logger = get_logger()
 
+# XPaths that already select the whole services tree
+SERVICES_XPATHS = ("/", "/services", "/ctrl:services")
+
+
+def get_module_root(cd: Clixon, module) -> object:
+    """
+    Get the config root for a module.
+
+    If the module sets SERVICE_XPATH and SERVICE_NAMESPACES, only that part of
+    the config is fetched. The whole /ctrl:services tree is then fetched with a
+    separate get-config and added to the root, so services are always there.
+
+    :param cd: Clixon session
+    :type cd: Clixon
+    :param module: Loaded module
+    :type module: module
+    :return: Root element
+    :rtype: object
+
+    """
+
+    if not (hasattr(module, "SERVICE_XPATH") and hasattr(module, "SERVICE_NAMESPACES")):
+        return cd.get_root()
+
+    xpath = module.SERVICE_XPATH
+    namespaces = module.SERVICE_NAMESPACES
+
+    if not xpath:
+        return cd.get_root()
+
+    if xpath.strip() in SERVICES_XPATHS:
+        return cd.get_root(xpath=xpath, namespaces=namespaces)
+
+    # Fetch services first: the root from the last get_root() call is the one
+    # Clixon writes back on exit, so the SERVICE_XPATH root must come last.
+    services = cd.get_root(xpath="/ctrl:services").find("services")
+    root = cd.get_root(xpath=xpath, namespaces=namespaces)
+
+    if services is not None:
+        # Replace any partial services tree selected by SERVICE_XPATH
+        root.delete("services")
+        root.add(services)
+
+    return root
+
 
 def run_hooks(
     socket,
@@ -54,24 +99,7 @@ def run_hooks(
             try:
                 logger.info(f"Running hooks for module {module}")
 
-                root = cd.get_root()
-
-                # Get the SERVICE_PATH
-                get_root_xpath = None
-                get_root_namespaces = None
-
-                if hasattr(module, "SERVICE_XPATH") and hasattr(
-                    module, "SERVICE_NAMESPACES"
-                ):
-                    get_root_xpath = module.SERVICE_XPATH
-                    get_root_namespaces = module.SERVICE_NAMESPACES
-
-                if get_root_xpath:
-                    root = cd.get_root(
-                        xpath=get_root_xpath, namespaces=get_root_namespaces
-                    )
-                else:
-                    root = cd.get_root()
+                root = get_module_root(cd, module)
 
                 match result:
                     case "pre-commit":
@@ -150,22 +178,7 @@ def run_modules(
                 logger.info(f"Running module {module}")
                 logger.debug(f"Module {module} is getting config")
 
-                # Get the SERVICE_PATH
-                get_root_xpath = None
-                get_root_namespaces = None
-
-                if hasattr(module, "SERVICE_XPATH") and hasattr(
-                    module, "SERVICE_NAMESPACES"
-                ):
-                    get_root_xpath = module.SERVICE_XPATH
-                    get_root_namespaces = module.SERVICE_NAMESPACES
-
-                if get_root_xpath:
-                    root = cd.get_root(
-                        xpath=get_root_xpath, namespaces=get_root_namespaces
-                    )
-                else:
-                    root = cd.get_root()
+                root = get_module_root(cd, module)
 
                 module.setup(root, logger, instance=instance, diff=service_diff)
             except Exception as e:
