@@ -48,8 +48,7 @@ def get_module_root(cd: Clixon, module) -> object:
 
     If the module sets SERVICE_XPATH and SERVICE_NAMESPACES, only that part of
     the config is fetched. If the module sets SERVICE_DEPTH, the config is
-    fetched with that depth, counted from the top of the tree (devices and
-    services are level 1).
+    fetched with that depth (see rpc_config_get for how it is counted).
 
     In both cases the whole /ctrl:services tree is fetched with a separate
     get-config, without depth, and added to the root, so services are always
@@ -70,6 +69,11 @@ def get_module_root(cd: Clixon, module) -> object:
     if hasattr(module, "SERVICE_XPATH") and hasattr(module, "SERVICE_NAMESPACES"):
         xpath = module.SERVICE_XPATH or None
         namespaces = module.SERVICE_NAMESPACES
+    elif hasattr(module, "SERVICE_XPATH"):
+        logger.warning(
+            f"{module} sets SERVICE_XPATH but not SERVICE_NAMESPACES, "
+            "SERVICE_XPATH is ignored and the whole config is fetched"
+        )
 
     depth = get_service_depth(module)
 

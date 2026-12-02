@@ -52,9 +52,10 @@ def rpc_config_get(
     :param source: Source of config ('actions' by default)
     :param xpath: XPath string to filter config (default '/')
     :param namespaces: Dict of namespace prefixes to URIs for xpath (optional)
-    :param depth: Number of XML levels to return, counted from the top of the
-        tree. None (default) returns everything. Uses the Clixon extension
-        attribute cl:depth.
+    :param depth: Number of XML levels to return. None (default) returns
+        everything. Uses the Clixon extension attribute cl:depth. Newer
+        Clixon versions count it from the node the xpath matches, older
+        from the top of the tree.
     :return: RPC element for NETCONF get-config
     """
     attributes = {}

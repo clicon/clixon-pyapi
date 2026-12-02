@@ -113,20 +113,36 @@ def test_mark_truncated_skips_cut_off_elements():
         """<devices xmlns="http://clicon.org/controller">"""
         """<device><name>r1</name><config/></device><device/></devices>"""
     )
-    mark_truncated(data, 2)
+    mark_truncated(data)
 
-    # The empty <device/> at level 2 is cut off, <config/> at level 3 is not
+    # Empty elements at any level are left out
     assert data.dumps() == (
         """<devices xmlns="http://clicon.org/controller">"""
-        """<device><name>r1</name><config/></device></devices>"""
+        """<device><name>r1</name></device></devices>"""
     )
 
 
 def test_mark_truncated_keeps_filled_in_elements():
-    data = _reply(
-        """<devices xmlns="http://clicon.org/controller"><device/></devices>"""
-    )
-    mark_truncated(data, 2)
+    data = _reply("""<devices xmlns="http://clicon.org/controller"><device/></devices>""")
+    mark_truncated(data)
     data.devices.device.create("name", data="r2")
 
     assert "<device><name>r2</name></device>" in data.dumps()
+
+
+def test_mark_truncated_keeps_new_empty_elements():
+    data = _reply("""<devices xmlns="http://clicon.org/controller"/>""")
+    mark_truncated(data)
+    data.devices.create("device")
+
+    assert "<device/>" in data.dumps()
+
+
+def test_service_xpath_without_namespaces_is_ignored(caplog):
+    module = Module()
+    module.SERVICE_XPATH = "/devices"
+    cd = FakeClixon({"/": SERVICES})
+
+    get_module_root(cd, module)
+
+    assert cd.calls == [("/", None)]

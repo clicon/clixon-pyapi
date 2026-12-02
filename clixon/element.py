@@ -45,32 +45,34 @@ def _xml_to_dict(node: minidom.Element) -> Any:
     return result
 
 
-def mark_truncated(root: "Element", depth: int) -> None:
+def mark_truncated(root: "Element") -> None:
     """
     Mark the elements a depth-limited get-config may have cut off.
 
     With a depth limit the backend returns the elements at the last level
     without their children, so a list entry comes back without its keys and
-    a container comes back empty. Leaves at that level keep their values.
-    Empty elements at the last level are marked so that they are not written
-    back, where a list entry without keys would be rejected.
+    a container comes back empty. Where that level is depends on the Clixon
+    version (counted from the top of the tree, or from the node the xpath
+    matched), so every empty element is marked. Marked elements are not
+    written back unless they are filled in, where a list entry without keys
+    would be rejected. With default-operation merge, leaving out an unchanged
+    empty element changes nothing.
 
-    :param root: The <data> element of the reply. Its children are level 1.
+    :param root: The <data> element of the reply
     :type root: Element
-    :param depth: The depth used in the get-config
-    :type depth: int
     :return: None
     :rtype: None
 
     """
 
-    level = [root]
+    stack = list(root._children)
 
-    for _ in range(depth):
-        level = [child for element in level for child in element._children]
+    while stack:
+        element = stack.pop()
 
-    for element in level:
-        if not element._children and element.cdata == "":
+        if element._children:
+            stack.extend(element._children)
+        elif element.cdata == "":
             element._truncated = True
 
 

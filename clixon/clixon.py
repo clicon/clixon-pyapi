@@ -238,8 +238,8 @@ class Clixon:
         :type xpath: Optional[str]
         :param namespaces: Dict of namespace prefixes to URIs for xpath (optional)
         :type namespaces: Optional[dict]
-        :param depth: Number of XML levels to fetch, counted from the top of the tree (optional).
-            Elements cut off at the last level are not written back.
+        :param depth: Number of XML levels to fetch (optional). Empty elements, which
+            may have been cut off, are not written back unless filled in.
         :type depth: Optional[int]
         :return: Root object (if path is None) or element at path (if path is provided). Returns None if path is invalid.
         :rtype: object
@@ -262,7 +262,7 @@ class Clixon:
         self.__root = parse_string(data).rpc_reply.data
 
         if depth is not None:
-            mark_truncated(self.__root, depth)
+            mark_truncated(self.__root)
 
         if path:
             return get_path(self.__root, path)
