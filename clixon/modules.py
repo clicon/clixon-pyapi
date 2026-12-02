@@ -17,13 +17,43 @@ logger = get_logger()
 SERVICES_XPATHS = ("/", "/services", "/ctrl:services")
 
 
+def get_service_depth(module) -> Optional[int]:
+    """
+    Return the module's SERVICE_DEPTH, or None if it is not set.
+
+    :param module: Loaded module
+    :type module: module
+    :return: Depth, a positive integer, or None
+    :rtype: Optional[int]
+    :raises ValueError: If SERVICE_DEPTH is not a positive integer
+
+    """
+
+    depth = getattr(module, "SERVICE_DEPTH", None)
+
+    if depth is None:
+        return None
+
+    if isinstance(depth, bool) or not isinstance(depth, int) or depth < 1:
+        raise ValueError(
+            f"SERVICE_DEPTH in {module} must be a positive integer, got {depth!r}"
+        )
+
+    return depth
+
+
 def get_module_root(cd: Clixon, module) -> object:
     """
     Get the config root for a module.
 
     If the module sets SERVICE_XPATH and SERVICE_NAMESPACES, only that part of
-    the config is fetched. The whole /ctrl:services tree is then fetched with a
-    separate get-config and added to the root, so services are always there.
+    the config is fetched. If the module sets SERVICE_DEPTH, the config is
+    fetched with that depth, counted from the top of the tree (devices and
+    services are level 1).
+
+    In both cases the whole /ctrl:services tree is fetched with a separate
+    get-config, without depth, and added to the root, so services are always
+    there in full.
 
     :param cd: Clixon session
     :type cd: Clixon
@@ -34,26 +64,33 @@ def get_module_root(cd: Clixon, module) -> object:
 
     """
 
-    if not (hasattr(module, "SERVICE_XPATH") and hasattr(module, "SERVICE_NAMESPACES")):
-        return cd.get_root()
+    xpath = None
+    namespaces = None
 
-    xpath = module.SERVICE_XPATH
-    namespaces = module.SERVICE_NAMESPACES
+    if hasattr(module, "SERVICE_XPATH") and hasattr(module, "SERVICE_NAMESPACES"):
+        xpath = module.SERVICE_XPATH or None
+        namespaces = module.SERVICE_NAMESPACES
 
-    if not xpath:
-        return cd.get_root()
+    depth = get_service_depth(module)
 
-    if xpath.strip() in SERVICES_XPATHS:
-        return cd.get_root(xpath=xpath, namespaces=namespaces)
+    if depth is None:
+        if xpath is None:
+            return cd.get_root()
+
+        if xpath.strip() in SERVICES_XPATHS:
+            return cd.get_root(xpath=xpath, namespaces=namespaces)
+    else:
+        logger.debug(f"Using SERVICE_DEPTH {depth} for {module}")
 
     # Fetch services first: the root from the last get_root() call is the one
     # Clixon writes back on exit, so the SERVICE_XPATH root must come last.
     services = cd.get_root(xpath="/ctrl:services").find("services")
-    root = cd.get_root(xpath=xpath, namespaces=namespaces)
+    root = cd.get_root(xpath=xpath or "/", namespaces=namespaces, depth=depth)
+
+    # Replace any partial or depth-limited services tree
+    root.delete("services")
 
     if services is not None:
-        # Replace any partial services tree selected by SERVICE_XPATH
-        root.delete("services")
         root.add(services)
 
     return root

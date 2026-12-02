@@ -587,3 +587,15 @@ def test_rpc_error_get_truncated_reply_is_an_error():
 def test_rpc_error_get_still_raises(xmlstr):
     with pytest.raises(netconf.RPCError):
         netconf.rpc_error_get(xmlstr)
+
+
+def test_rpc_config_get_with_depth():
+    """
+    Test the rpc_config_get function with depth.
+    """
+
+    xmlstr = f"""<rpc xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" username="{user}" xmlns:nc="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="42"><get-config cl:depth="2" xmlns:cl="http://clicon.org/lib"><source><actions xmlns="http://clicon.org/controller"/></source><nc:filter nc:type="xpath" nc:select="/ctrl:devices" xmlns:ctrl="http://clicon.org/controller"/></get-config></rpc>"""
+
+    root = netconf.rpc_config_get(xpath="/devices", depth=2)
+
+    assert root.dumps() == xmlstr

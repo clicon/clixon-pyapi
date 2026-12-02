@@ -9,6 +9,7 @@ import fcntl
 import os
 import signal
 import sys
+import traceback
 
 from clixon.args import get_arg, get_logger, parse_args
 from clixon.client import readloop
@@ -106,9 +107,10 @@ if __name__ == "__main__":
                 run_profiled(profile_file)
             else:
                 main()
-    except Exception:
+    except Exception as e:
         process_name = os.path.basename(sys.argv[0])
         logger.error(
             f"Either another instance of {process_name} is running or "
-            f"the PID file {pidfile} can not be created."
+            f"the PID file {pidfile} can not be created: {e}"
         )
+        logger.debug(traceback.format_exc())
