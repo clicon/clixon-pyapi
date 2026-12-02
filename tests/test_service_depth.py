@@ -256,15 +256,29 @@ def test_rpc_config_set_without_modified_only_sends_all(fake_socket):
     assert "nacm" in rpc_config_set(root).dumps()
 
 
-def test_module_root_depth_zero_only_services(fake_socket):
-    fake_socket["replies"] = [SERVICES_REPLY]
+def test_module_root_depth_zero_sent_as_is(fake_socket):
+    fake_socket["replies"] = [SERVICES_REPLY, NO_DATA_REPLY]
     module = SimpleNamespace(__name__="m", SERVICE_DEPTH=0)
 
     root = _get_module_root(make_clixon(), module)
 
-    assert len(fake_socket["sent"]) == 1
+    assert len(fake_socket["sent"]) == 2
+    assert 'cl:depth="0"' in fake_socket["sent"][1]
     assert service_names(root) == ["services"]
     assert root.services.test.opt.get_data() == "full"
+
+
+def test_module_root_depth_zero_selected_node(fake_socket):
+    fake_socket["replies"] = [
+        SERVICES_REPLY,
+        '<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><data>'
+        '<devices xmlns="http://clicon.org/controller"/></data></rpc-reply>',
+    ]
+    module = SimpleNamespace(__name__="m", SERVICE_XPATH="/devices", SERVICE_DEPTH=0)
+
+    root = _get_module_root(make_clixon(), module)
+
+    assert service_names(root) == ["devices", "services"]
 
 
 def test_module_root_depth_minus_one_passed_through(fake_socket):

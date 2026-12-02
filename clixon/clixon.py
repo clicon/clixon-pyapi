@@ -264,17 +264,13 @@ class Clixon:
             services_root = self.__get_config(xpath="/services")
             services = services_root.get_elements("services")
 
-        if include_services and depth == 0:
-            # depth=0 returns no data, so only the services tree is needed
-            logger.info("get-config step 2/2: skipped, depth=0 returns no data")
-            root = services_root
-        else:
-            if include_services:
-                logger.info(
-                    f"get-config step 2/2: xpath={xpath} "
-                    f"depth={'all' if depth is None else depth}"
-                )
-            root = self.__get_config(xpath=xpath, namespaces=namespaces, depth=depth)
+        if include_services:
+            logger.info(
+                f"get-config step 2/2: xpath={xpath} "
+                f"depth={'all' if depth is None else depth}"
+            )
+
+        root = self.__get_config(xpath=xpath, namespaces=namespaces, depth=depth)
 
         if include_services:
             root.delete("services")
@@ -348,7 +344,8 @@ class Clixon:
             f"parse={(parsed - received) * 1000:.1f} ms)"
         )
 
-        # The reply has no <data> when nothing matched the depth (depth=0)
+        # The reply has no <data> when the depth leaves nothing to return,
+        # e.g. depth=0 on Clixon versions where 0 means no levels
         if not found:
             logger.debug("get-config reply has no <data>, using an empty tree")
             return reply.create("data", attributes={}, modified=False)
