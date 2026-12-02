@@ -37,6 +37,11 @@
   * `Clixon.get_root()` and `rpc_config_get()` take a new optional `depth`
     argument, and `get_root()` takes `include_services`.
   * Hooks no longer do an extra unfiltered get-config before the filtered one.
+  * Every get-config is logged at info level with its xpath, depth, reply size
+    and time spent on send/read and parsing, as is each step of the two-step
+    fetch.
+* New `-x`/`--xml` option. `-d` alone now logs debug messages without the XML
+  of each message sent and read; `-d -x` logs the XML too.
 
   Example:
   ```python

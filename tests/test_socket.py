@@ -79,3 +79,54 @@ def test_send_read_roundtrip_large_message():
     b.close()
 
     assert received == [payload]
+
+
+def _send_read_with_logging(monkeypatch, caplog, log_xml):
+    import logging
+
+    import clixon.sock as sock_mod
+
+    monkeypatch.setattr(sock_mod, "log_xml", log_xml)
+
+    a, b = socket.socketpair()
+    try:
+        with caplog.at_level(logging.DEBUG, logger="pyserver"):
+            sock_mod.send(a, "<hello-xml-marker/>")
+            sock_mod.read(b)
+    finally:
+        a.close()
+        b.close()
+
+    return caplog.text
+
+
+def test_debug_without_xml(monkeypatch, caplog):
+    """
+    With -d only, lengths are logged but not the XML.
+    """
+
+    text = _send_read_with_logging(monkeypatch, caplog, log_xml=False)
+
+    assert "Sent " in text
+    assert "Read " in text
+    assert "hello-xml-marker" not in text
+
+
+def test_debug_with_xml(monkeypatch, caplog):
+    """
+    With -d and -x, the XML is logged too.
+    """
+
+    text = _send_read_with_logging(monkeypatch, caplog, log_xml=True)
+
+    assert text.count("hello-xml-marker") == 2
+
+
+def test_parse_args_xml_flag(tmp_path):
+    from clixon.args import parse_args, get_arg
+
+    parse_args(["-d", "-x", "-m", str(tmp_path)])
+    assert get_arg("xml") is True and get_arg("debug") is True
+
+    parse_args(["-d", "-m", str(tmp_path)])
+    assert get_arg("xml") is False

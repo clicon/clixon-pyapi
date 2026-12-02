@@ -2,6 +2,7 @@ import getpass
 import os
 import re
 import socket
+import time
 from typing import Optional
 
 from clixon.args import get_arg, get_logger
@@ -259,13 +260,20 @@ class Clixon:
         services = None
 
         if include_services:
+            logger.info("get-config step 1/2: full services tree")
             services_root = self.__get_config(xpath="/services")
             services = services_root.get_elements("services")
 
         if include_services and depth == 0:
             # depth=0 returns no data, so only the services tree is needed
+            logger.info("get-config step 2/2: skipped, depth=0 returns no data")
             root = services_root
         else:
+            if include_services:
+                logger.info(
+                    f"get-config step 2/2: xpath={xpath} "
+                    f"depth={'all' if depth is None else depth}"
+                )
             root = self.__get_config(xpath=xpath, namespaces=namespaces, depth=depth)
 
         if include_services:
@@ -273,6 +281,12 @@ class Clixon:
 
             for element in services:
                 root.add(element)
+
+            logger.info(
+                f"get-config: put {len(services)} full services tree(s) into "
+                f"the result, top-level nodes: "
+                f"{[e.get_name() for e in root.get_elements()]}"
+            )
 
         self.__root = root
         self.__root_partial = depth is not None
@@ -309,16 +323,34 @@ class Clixon:
             depth=depth,
         )
 
+        depth_str = "all" if depth is None else depth
+        logger.debug(
+            f"get-config sending: source={self.__source} xpath={xpath} "
+            f"depth={depth_str} namespaces={namespaces}"
+        )
+
+        start = time.monotonic()
         send(self.__socket, config, pp)
         data = read(self.__socket, pp)
+        received = time.monotonic()
 
         self.__handle_errors(data)
 
         reply = parse_string(data).rpc_reply
         found = reply.get_elements("data")
+        parsed = time.monotonic()
+
+        logger.info(
+            f"get-config done: xpath={xpath} depth={depth_str} "
+            f"size={len(data)} bytes, "
+            f"total={(parsed - start) * 1000:.1f} ms "
+            f"(send/read={(received - start) * 1000:.1f} ms, "
+            f"parse={(parsed - received) * 1000:.1f} ms)"
+        )
 
         # The reply has no <data> when nothing matched the depth (depth=0)
         if not found:
+            logger.debug("get-config reply has no <data>, using an empty tree")
             return reply.create("data", attributes={}, modified=False)
 
         return found[0]

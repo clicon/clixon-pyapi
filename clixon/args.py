@@ -110,6 +110,12 @@ def parse_args(cli_args: Optional = None) -> tuple:
         "-d", "--debug", action="store_true", help="Enable verbose debug logging"
     )
     parser.add_argument(
+        "-x",
+        "--xml",
+        action="store_true",
+        help="Log the XML of every message sent and read (requires -d)",
+    )
+    parser.add_argument(
         "-s", "--sockpath", default=default_sockpath, help="Clixon socket path"
     )
     parser.add_argument(

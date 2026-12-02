@@ -3,13 +3,15 @@ import re
 import select
 import socket
 
-from clixon.args import get_logger
+from clixon.args import get_arg, get_logger
 from clixon.element import Element
 from clixon.parser import dump_string
 from typing import Optional
 
 
 logger = get_logger()
+# Log message XML only with -x, in addition to -d
+log_xml = bool(get_arg("xml"))
 
 
 class SocketClosedError(Exception):
@@ -95,9 +97,10 @@ def read(
     # Only build the debug output when it will be logged, formatting a large
     # message is expensive.
     if logger.isEnabledFor(logging.DEBUG):
-        logger.debug("Read:")
-        logger.debug(f"  len={chunk_len}")
-        logger.debug("  data=" + dump_string(data, pp=pp))
+        logger.debug(f"Read {len(data)} bytes of data")
+
+        if log_xml:
+            logger.debug("  data=" + dump_string(data, pp=pp))
 
     return data
 
@@ -150,9 +153,9 @@ def send(sock: socket.socket, data: str, pp: Optional[bool] = False) -> None:
         sent_total += sent
 
     if logger.isEnabledFor(logging.DEBUG):
-        logger.debug("Send:")
-        logger.debug(f"  len={framelen}")
-        logger.debug("  data=" + dump_string(data, pp=pp))
-        logger.debug(f"  sent={sent_total}")
+        logger.debug(f"Sent {sent_total} of {framelen} bytes of data")
+
+        if log_xml:
+            logger.debug("  data=" + dump_string(data, pp=pp))
 
     return sent_total

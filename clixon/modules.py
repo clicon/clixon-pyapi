@@ -59,6 +59,7 @@ def _get_module_root(cd: Clixon, module: object) -> object:
     depth = getattr(module, "SERVICE_DEPTH", None)
 
     if not xpath and depth is None:
+        logger.info(f"Module {name}: fetching full configuration")
         return cd.get_root()
 
     if depth is not None and (isinstance(depth, bool) or not isinstance(depth, int)):
@@ -78,9 +79,9 @@ def _get_module_root(cd: Clixon, module: object) -> object:
             f"{', '.join(missing)} not declared in SERVICE_NAMESPACES"
         )
 
-    logger.debug(
-        f"Module {name} fetching xpath={xpath} depth={depth} "
-        f"namespaces={namespaces}"
+    logger.info(
+        f"Module {name}: fetching full services and xpath={xpath} "
+        f"depth={'all' if depth is None else depth} namespaces={namespaces}"
     )
 
     return cd.get_root(
