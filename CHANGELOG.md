@@ -21,6 +21,28 @@
   * This requires a clixon-controller where transaction progress and completion
     share the `controller-transaction` stream.
   * `rpc_subscription_create()` takes a new optional `select` argument.
+* New `SERVICE_DEPTH` module attribute limits how many levels get-config
+  returns (Clixon `cl:depth` extension), counted from the node(s) selected by
+  `SERVICE_XPATH`, or from the top of the tree when no xpath is set.
+  * When `SERVICE_XPATH` or `SERVICE_DEPTH` is set, two get-configs are done:
+    first the full `/ctrl:services` tree, then the filtered and depth-limited
+    config. The full services tree replaces any partial services tree in the
+    result, so modules always see all services.
+  * `SERVICE_NAMESPACES` is now optional. Previously `SERVICE_XPATH` was
+    silently ignored unless `SERVICE_NAMESPACES` was also set. Every prefix in
+    `SERVICE_XPATH` other than `ctrl` must be declared in `SERVICE_NAMESPACES`,
+    otherwise the module fails with a `ModuleError` naming the missing prefix.
+  * `Clixon.get_root()` and `rpc_config_get()` take a new optional `depth`
+    argument, and `get_root()` takes `include_services`.
+  * Hooks no longer do an extra unfiltered get-config before the filtered one.
+
+  Example:
+  ```python
+  SERVICE = "my-service"
+  SERVICE_XPATH = "/devices/device/config/ifc:interfaces"
+  SERVICE_NAMESPACES = {"ifc": "urn:ietf:params:xml:ns:yang:ietf-interfaces"}
+  SERVICE_DEPTH = 2
+  ```
 
 ## 1.9.0
 6 October 2026

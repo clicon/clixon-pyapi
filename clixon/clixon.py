@@ -91,6 +91,7 @@ class Clixon:
         self.__pull = pull
         self.__push = push
         self.__root = None
+        self.__root_partial = False
 
         if not socket:
             self.__socket = create_socket(sockpath)
@@ -150,7 +151,10 @@ class Clixon:
 
                 for child in self.__root:
                     config = rpc_config_set(
-                        child, user=self.__user, target=self.__target
+                        child,
+                        user=self.__user,
+                        target=self.__target,
+                        modified_only=self.__root_partial,
                     )
                     send(self.__socket, config, pp)
                     data = read(self.__socket, pp)
@@ -219,6 +223,8 @@ class Clixon:
         path: Optional[str] = None,
         xpath: Optional[str] = "/",
         namespaces: Optional[dict] = None,
+        depth: Optional[int] = None,
+        include_services: Optional[bool] = False,
     ) -> object:
         """
         Return the root object or a specific element, with optional server-side filtering.
@@ -236,26 +242,82 @@ class Clixon:
         :type xpath: Optional[str]
         :param namespaces: Dict of namespace prefixes to URIs for xpath (optional)
         :type namespaces: Optional[dict]
+        :param depth: Number of levels to return relative to the node(s) selected
+                      by xpath (Clixon extension). None means all levels.
+        :type depth: Optional[int]
+        :param include_services: Fetch the full /services tree in a separate
+                                 get-config (without depth) and put it in the
+                                 returned root, replacing any partial services
+                                 tree from the filtered get-config.
+        :type include_services: Optional[bool]
         :return: Root object (if path is None) or element at path (if path is provided). Returns None if path is invalid.
         :rtype: object
 
         """
         logger.debug("Updating root object")
 
+        services = None
+
+        if include_services:
+            services_root = self.__get_config(xpath="/services")
+            services = services_root.get_elements("services")
+
+        root = self.__get_config(xpath=xpath, namespaces=namespaces, depth=depth)
+
+        if include_services:
+            root.delete("services")
+
+            for element in services:
+                root.add(element)
+
+        self.__root = root
+        self.__root_partial = depth is not None
+
+        if path:
+            return get_path(self.__root, path)
+
+        return self.__root
+
+    def __get_config(
+        self,
+        xpath: Optional[str] = "/",
+        namespaces: Optional[dict] = None,
+        depth: Optional[int] = None,
+    ) -> object:
+        """
+        Send a get-config and return the parsed <data> element.
+
+        :param xpath: XPath expression to filter the config server-side
+        :type xpath: Optional[str]
+        :param namespaces: Dict of namespace prefixes to URIs for xpath
+        :type namespaces: Optional[dict]
+        :param depth: Number of levels to return relative to the xpath target
+        :type depth: Optional[int]
+        :return: The <data> element of the reply
+        :rtype: object
+
+        """
         config = rpc_config_get(
-            user=self.__user, source=self.__source, xpath=xpath, namespaces=namespaces
+            user=self.__user,
+            source=self.__source,
+            xpath=xpath,
+            namespaces=namespaces,
+            depth=depth,
         )
 
         send(self.__socket, config, pp)
         data = read(self.__socket, pp)
 
         self.__handle_errors(data)
-        self.__root = parse_string(data).rpc_reply.data
 
-        if path:
-            return get_path(self.__root, path)
+        reply = parse_string(data).rpc_reply
+        found = reply.get_elements("data")
 
-        return self.__root
+        # The reply has no <data> when nothing matched the depth (depth=0)
+        if not found:
+            return reply.create("data", attributes={}, modified=False)
+
+        return found[0]
 
     def __wait_for_notification(self, return_data: Optional[bool] = False) -> None:
         """

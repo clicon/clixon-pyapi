@@ -28,6 +28,7 @@ class RPCTypes(Enum):
 CONTROLLER_NS = {"xmlns": "http://clicon.org/controller"}
 CONTROLLER_NS_PREFIX = "ctrl"
 CONTROLLER_NS_URI = "http://clicon.org/controller"
+CLIXON_LIB_NS_URI = "http://clicon.org/lib"
 # Top-level elements in clixon-controller namespace
 CONTROLLER_ELEMENTS = ["services", "devices"]
 
@@ -43,6 +44,7 @@ def rpc_config_get(
     source: Optional[str] = "actions",
     xpath: Optional[str] = "/",
     namespaces: Optional[dict] = None,
+    depth: Optional[int] = None,
 ):
     """
     Create a get-config RPC element with optional xpath filter.
@@ -51,6 +53,8 @@ def rpc_config_get(
     :param source: Source of config ('actions' by default)
     :param xpath: XPath string to filter config (default '/')
     :param namespaces: Dict of namespace prefixes to URIs for xpath (optional)
+    :param depth: Clixon extension, number of levels to return relative to the
+                  node(s) selected by xpath. None means all levels.
     :return: RPC element for NETCONF get-config
     """
     attributes = {}
@@ -85,6 +89,12 @@ def rpc_config_get(
         attributes = CONTROLLER_NS
 
     root = rpc_header_get(RPCTypes.GET_CONFIG, user)
+
+    if depth is not None:
+        root.rpc.get_config.update_attributes(
+            {"cl:depth": str(depth), "xmlns:cl": CLIXON_LIB_NS_URI}
+        )
+
     root.rpc.get_config.create("source")
     root.rpc.get_config.source.create(source, attributes=attributes)
     root.rpc.get_config.create("nc:filter", attributes=xpath_attributes)
@@ -98,6 +108,7 @@ def rpc_config_set(
     device: Optional[bool] = False,
     target: Optional[str] = "actions",
     target_attributes: Optional[dict] = {},
+    modified_only: Optional[bool] = False,
 ) -> Element:
     """
     Create a RPC config set element.
@@ -112,6 +123,11 @@ def rpc_config_set(
     :type target: str
     :param target_attributes: Target attributes
     :type target_attributes: dict
+    :param modified_only: Only include top-level nodes other than services
+                          if they or something under them was modified. Used
+                          when config was fetched with a depth limit, where
+                          unmodified nodes may be truncated.
+    :type modified_only: bool
     :return: RPC element
     :rtype: Element
 
@@ -134,6 +150,14 @@ def rpc_config_set(
         if node.get_name() == "devices":
             continue
 
+        if (
+            modified_only
+            and node.get_name() != "services"
+            and not (node.get_modified() or node.find_modified())
+        ):
+            logger.debug(f"No modifications found on {node.get_name()}, skipped.")
+            continue
+
         root.rpc.edit_config.config.add(node)
         logger.debug(f"Added node {node.get_name()} to configuration.")
 
@@ -149,8 +173,10 @@ def rpc_config_set(
                 )
                 root.rpc.edit_config.config.devices.add(device)
             else:
+                names = device.get_elements("name")
                 logger.debug(
-                    f"No modifications found on device {device.name.get_data()}"
+                    "No modifications found on device "
+                    f"{names[0].get_data() if names else '(no name)'}"
                 )
 
     return root

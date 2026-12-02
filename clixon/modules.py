@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import re
 import sys
 import traceback
 
@@ -9,9 +10,85 @@ from typing import Optional
 from clixon.args import get_logger
 from clixon.clixon import Clixon
 from clixon.exceptions import ModuleError
+from clixon.netconf import CONTROLLER_NS_PREFIX
 
 
 logger = get_logger()
+
+# Quoted strings in xpath predicates, e.g. [name='a:b']
+_XPATH_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+# Namespace prefix of a node test, e.g. "ifc" in "/ifc:interfaces"
+_XPATH_PREFIX = re.compile(r"(?<![\w.-])([A-Za-z_][\w.-]*):(?=[A-Za-z_*])")
+
+
+def _xpath_prefixes(xpath: str) -> set:
+    """
+    Return the namespace prefixes used in an xpath, ignoring quoted strings.
+
+    :param xpath: XPath expression
+    :type xpath: str
+    :return: Set of prefixes
+    :rtype: set
+
+    """
+
+    return set(_XPATH_PREFIX.findall(_XPATH_QUOTED.sub("''", xpath)))
+
+
+def _get_module_root(cd: Clixon, module: object) -> object:
+    """
+    Fetch the configuration for a module.
+
+    Without SERVICE_XPATH and SERVICE_DEPTH the full configuration is fetched.
+    Otherwise the full /services tree is fetched first, then the configuration
+    filtered by SERVICE_XPATH (default "/") and limited by SERVICE_DEPTH, and
+    the full services tree is put into the filtered result.
+
+    :param cd: Clixon object
+    :type cd: Clixon
+    :param module: Service module
+    :type module: object
+    :return: Root object
+    :rtype: object
+
+    """
+
+    name = getattr(module, "__name__", module)
+    xpath = getattr(module, "SERVICE_XPATH", None)
+    namespaces = getattr(module, "SERVICE_NAMESPACES", None)
+    depth = getattr(module, "SERVICE_DEPTH", None)
+
+    if not xpath and depth is None:
+        return cd.get_root()
+
+    if depth is not None and (
+        isinstance(depth, bool) or not isinstance(depth, int) or depth < 1
+    ):
+        raise ModuleError(
+            f"Module {name}: SERVICE_DEPTH must be a positive integer, "
+            f"got {depth!r}"
+        )
+
+    if not xpath:
+        xpath = "/"
+
+    declared = set(namespaces or {}) | {CONTROLLER_NS_PREFIX}
+    missing = sorted(_xpath_prefixes(xpath) - declared)
+
+    if missing:
+        raise ModuleError(
+            f"Module {name}: SERVICE_XPATH {xpath!r} uses prefix(es) "
+            f"{', '.join(missing)} not declared in SERVICE_NAMESPACES"
+        )
+
+    logger.debug(
+        f"Module {name} fetching xpath={xpath} depth={depth} "
+        f"namespaces={namespaces}"
+    )
+
+    return cd.get_root(
+        xpath=xpath, namespaces=namespaces, depth=depth, include_services=True
+    )
 
 
 def run_hooks(
@@ -54,24 +131,7 @@ def run_hooks(
             try:
                 logger.info(f"Running hooks for module {module}")
 
-                root = cd.get_root()
-
-                # Get the SERVICE_PATH
-                get_root_xpath = None
-                get_root_namespaces = None
-
-                if hasattr(module, "SERVICE_XPATH") and hasattr(
-                    module, "SERVICE_NAMESPACES"
-                ):
-                    get_root_xpath = module.SERVICE_XPATH
-                    get_root_namespaces = module.SERVICE_NAMESPACES
-
-                if get_root_xpath:
-                    root = cd.get_root(
-                        xpath=get_root_xpath, namespaces=get_root_namespaces
-                    )
-                else:
-                    root = cd.get_root()
+                root = _get_module_root(cd, module)
 
                 match result:
                     case "pre-commit":
@@ -150,22 +210,7 @@ def run_modules(
                 logger.info(f"Running module {module}")
                 logger.debug(f"Module {module} is getting config")
 
-                # Get the SERVICE_PATH
-                get_root_xpath = None
-                get_root_namespaces = None
-
-                if hasattr(module, "SERVICE_XPATH") and hasattr(
-                    module, "SERVICE_NAMESPACES"
-                ):
-                    get_root_xpath = module.SERVICE_XPATH
-                    get_root_namespaces = module.SERVICE_NAMESPACES
-
-                if get_root_xpath:
-                    root = cd.get_root(
-                        xpath=get_root_xpath, namespaces=get_root_namespaces
-                    )
-                else:
-                    root = cd.get_root()
+                root = _get_module_root(cd, module)
 
                 module.setup(root, logger, instance=instance, diff=service_diff)
             except Exception as e:

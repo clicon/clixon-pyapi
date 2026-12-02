@@ -587,3 +587,37 @@ def test_rpc_error_get_truncated_reply_is_an_error():
 def test_rpc_error_get_still_raises(xmlstr):
     with pytest.raises(netconf.RPCError):
         netconf.rpc_error_get(xmlstr)
+
+
+def test_rpc_config_get_with_depth():
+    """
+    Test the rpc_config_get function with depth.
+    """
+
+    xmlstr = f"""<rpc xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" username="{user}" xmlns:nc="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="42"><get-config cl:depth="2" xmlns:cl="http://clicon.org/lib"><source><actions xmlns="http://clicon.org/controller"/></source><nc:filter nc:type="xpath" nc:select="/ctrl:devices/ctrl:device/ctrl:config/ifc:interfaces" xmlns:ctrl="http://clicon.org/controller" xmlns:ifc="urn:ietf:params:xml:ns:yang:ietf-interfaces"/></get-config></rpc>"""
+
+    root = netconf.rpc_config_get(
+        xpath="/ctrl:devices/ctrl:device/ctrl:config/ifc:interfaces",
+        namespaces={"ifc": "urn:ietf:params:xml:ns:yang:ietf-interfaces"},
+        depth=2,
+    )
+
+    assert root.dumps() == xmlstr
+
+
+def test_rpc_config_get_with_depth_zero():
+    """
+    Test that depth=0 is sent and not treated as unset.
+    """
+
+    root = netconf.rpc_config_get(depth=0)
+
+    assert 'cl:depth="0"' in root.dumps()
+
+
+def test_rpc_config_get_without_depth():
+    """
+    Test that no depth attribute is sent when depth is not given.
+    """
+
+    assert "depth" not in netconf.rpc_config_get(xpath="/devices").dumps()
