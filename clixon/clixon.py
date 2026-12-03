@@ -156,6 +156,9 @@ class Clixon:
                         user=self.__user,
                         target=self.__target,
                         modified_only=self.__root_partial,
+                        default_operation=(
+                            "none" if self.__from_server else "merge"
+                        ),
                     )
                     send(self.__socket, config, pp)
                     data = read(self.__socket, pp)
@@ -516,7 +519,11 @@ class Clixon:
             return
 
         config = rpc_config_set(
-            root, user=self.__user, device=False, target=self.__target
+            root,
+            user=self.__user,
+            device=False,
+            target=self.__target,
+            default_operation="none" if self.__from_server else "merge",
         )
 
         send(self.__socket, config, pp)

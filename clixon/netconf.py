@@ -109,6 +109,7 @@ def rpc_config_set(
     target: Optional[str] = "actions",
     target_attributes: Optional[dict] = {},
     modified_only: Optional[bool] = False,
+    default_operation: Optional[str] = "merge",
 ) -> Element:
     """
     Create a RPC config set element.
@@ -128,6 +129,9 @@ def rpc_config_set(
                           when config was fetched with a depth limit, where
                           unmodified nodes may be truncated.
     :type modified_only: bool
+    :param default_operation: NETCONF default-operation, "merge" or "none".
+                              clixon_server uses "none".
+    :type default_operation: str
     :return: RPC element
     :rtype: Element
 
@@ -143,7 +147,7 @@ def rpc_config_set(
     root.rpc.edit_config.create("target")
     root.rpc.edit_config.target.create(target, attributes=target_attributes)
     root.rpc.edit_config.create("default-operation")
-    root.rpc.edit_config.default_operation.cdata = "none"
+    root.rpc.edit_config.default_operation.cdata = default_operation
     root.rpc.edit_config.create("config")
 
     for node in config.get_elements():
