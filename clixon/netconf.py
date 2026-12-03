@@ -143,7 +143,7 @@ def rpc_config_set(
     root.rpc.edit_config.create("target")
     root.rpc.edit_config.target.create(target, attributes=target_attributes)
     root.rpc.edit_config.create("default-operation")
-    root.rpc.edit_config.default_operation.cdata = "merge"
+    root.rpc.edit_config.default_operation.cdata = "none"
     root.rpc.edit_config.create("config")
 
     for node in config.get_elements():
@@ -438,9 +438,7 @@ def rpc_error_get(xmlstr: str, standalone: Optional[bool] = False) -> None:
         try:
             message = str(root.rpc_reply.rpc_error.error_message.cdata)
             try:
-                bad_element = str(
-                    root.rpc_reply.rpc_error.error_info.bad_element.cdata
-                )
+                bad_element = str(root.rpc_reply.rpc_error.error_info.bad_element.cdata)
                 message = f"{message} (bad-element: {bad_element})"
             except AttributeError:
                 pass
@@ -568,9 +566,7 @@ def rpc_apply_service(
     return root
 
 
-def rpc_commit_diff(
-    device: Optional[str] = "*", user: Optional[str] = None
-) -> Element:
+def rpc_commit_diff(device: Optional[str] = "*", user: Optional[str] = None) -> Element:
     """
     Create a RPC controller-commit element that runs the actions for the
     candidate but neither commits nor pushes, the same RPC as the CLI
