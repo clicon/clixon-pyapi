@@ -621,3 +621,86 @@ def test_rpc_config_get_without_depth():
     """
 
     assert "depth" not in netconf.rpc_config_get(xpath="/devices").dumps()
+
+
+def _device_config():
+    """
+    Parse a config with one device whose config has an unmodified container
+    and a container the test changes.
+    """
+
+    from clixon.parser import parse_string
+
+    xmlstr = (
+        '<data><devices xmlns="http://clicon.org/controller"><device>'
+        "<name>r1</name><config>"
+        '<interfaces xmlns="urn:if"><interface><name>eth0</name></interface></interfaces>'
+        '<system xmlns="urn:sys"><config><hostname>r1</hostname></config></system>'
+        "</config></device></devices></data>"
+    )
+    data = parse_string(xmlstr).data
+    data._modified = False
+
+    return data
+
+
+def test_rpc_config_set_none_marks_modified_merge():
+    """
+    With default-operation none, the top-most modified element gets
+    operation merge, and nothing else does.
+    """
+
+    data = _device_config()
+    data.devices.device.config.system.config.create("login-banner", data="hi")
+
+    xmlstr = netconf.rpc_config_set(data, default_operation="none").dumps()
+
+    assert "<default-operation>none</default-operation>" in xmlstr
+    assert '<config nc:operation="merge"><hostname>r1</hostname>' in xmlstr
+    assert "<login-banner>hi</login-banner>" in xmlstr
+    assert xmlstr.count('nc:operation="merge"') == 1
+
+
+def test_rpc_config_set_none_marks_set_data():
+    """
+    A changed leaf is marked itself.
+    """
+
+    data = _device_config()
+    data.devices.device.config.system.config.hostname.set_data("r2")
+
+    xmlstr = netconf.rpc_config_set(data, default_operation="none").dumps()
+
+    assert '<hostname nc:operation="merge">r2</hostname>' in xmlstr
+    assert xmlstr.count('nc:operation="merge"') == 1
+
+
+def test_rpc_config_set_none_keeps_existing_operation():
+    """
+    Elements that already have an operation, e.g. from
+    set_creator_attributes, are not changed.
+    """
+
+    data = _device_config()
+    system = data.devices.device.config.system
+    system.config.create("login-banner", data="hi")
+    system.update_attributes({"nc:operation": "create"})
+
+    xmlstr = netconf.rpc_config_set(data, default_operation="none").dumps()
+
+    assert 'nc:operation="create"' in xmlstr
+    assert 'nc:operation="merge"' not in xmlstr
+
+
+def test_rpc_config_set_merge_does_not_mark():
+    """
+    With default-operation merge, no operation attributes are added.
+    """
+
+    data = _device_config()
+    data.devices.device.config.system.config.create("login-banner", data="hi")
+
+    xmlstr = netconf.rpc_config_set(data).dumps()
+
+    assert "<default-operation>merge</default-operation>" in xmlstr
+    assert "operation=" not in xmlstr

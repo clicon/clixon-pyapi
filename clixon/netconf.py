@@ -102,6 +102,52 @@ def rpc_config_get(
     return root
 
 
+def _has_operation(node: Element) -> bool:
+    """
+    Return True if the element has a NETCONF operation attribute.
+
+    :param node: Element
+    :type node: Element
+    :return: True if the element has an operation attribute
+    :rtype: bool
+
+    """
+
+    attributes = node.get_attributes() or {}
+
+    return any(k == "operation" or k.endswith(":operation") for k in attributes)
+
+
+def _mark_modified_merge(node: Element) -> int:
+    """
+    Put nc:operation="merge" on the top-most modified elements under and
+    including node.
+
+    Used with default-operation "none", where the server ignores everything
+    without an operation. An element is modified if it was changed or got new
+    children (Element.create marks the parent), so merging the top-most
+    modified element covers everything created under it. Elements that
+    already have an operation, e.g. from set_creator_attributes, are left as
+    they are, together with their subtrees.
+
+    :param node: Element to start from
+    :type node: Element
+    :return: Number of elements marked
+    :rtype: int
+
+    """
+
+    if _has_operation(node):
+        return 0
+
+    if node.get_modified():
+        # Assign a new dict, the attributes dict may be shared with others
+        node.attributes = {**(node.get_attributes() or {}), "nc:operation": "merge"}
+        return 1
+
+    return sum(_mark_modified_merge(child) for child in node.get_elements())
+
+
 def rpc_config_set(
     config: Element,
     user: Optional[str] = None,
@@ -182,6 +228,15 @@ def rpc_config_set(
                     "No modifications found on device "
                     f"{names[0].get_data() if names else '(no name)'}"
                 )
+
+    # With default-operation none, only elements with an operation are
+    # applied: mark what was modified
+    if default_operation == "none":
+        marked = sum(
+            _mark_modified_merge(node)
+            for node in root.rpc.edit_config.config.get_elements()
+        )
+        logger.debug(f"Marked {marked} modified element(s) with operation merge.")
 
     return root
 
