@@ -228,7 +228,7 @@ class Clixon:
         xpath: Optional[str] = "/",
         namespaces: Optional[dict] = None,
         depth: Optional[int] = None,
-        include_services: Optional[bool] = False,
+        include_services: Optional[bool] = True,
     ) -> object:
         """
         Return the root object or a specific element, with optional server-side filtering.
