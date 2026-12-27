@@ -7,6 +7,7 @@ from typing import Optional
 
 import clixon.parser as parser
 
+from clixon.element import Element
 from clixon.log import get_log_factory
 from clixon.version import __version__
 
@@ -25,7 +26,7 @@ def __update_from_configfile(opt: Optional[str] = None):
         return
 
     sockpath, modulepaths, modulefilter, pidfile = __parse_config(
-        global_args.get("configfile"), opt
+        global_args.get("configfile"), opt, global_args.get("configdir")
     )
     global_args["sockpath"] = sockpath
     global_args["modulepaths"] = modulepaths
@@ -33,14 +34,68 @@ def __update_from_configfile(opt: Optional[str] = None):
     global_args["pidfile"] = pidfile
 
 
-def __parse_config(configfile: str, argname: Optional[bool] = "") -> tuple:
+CONFIG_OPTIONS = (
+    "CLICON_SOCK",
+    "CONTROLLER_PYAPI_MODULE_PATH",
+    "CONTROLLER_PYAPI_MODULE_FILTER",
+    "CONTROLLER_PYAPI_PIDFILE",
+)
+
+
+def __read_config_file(filename: str) -> Element:
     """
-    Parse configuration file.
+    Parse a Clixon configuration file.
+
+    :param filename: Configuration file
+    :type filename: str
+    :return: The <clixon-config> element
+    :rtype: Element
+
+    """
+
+    try:
+        return parser.parse_file(filename).clixon_config
+    except AttributeError as e:
+        print(f"Could not parse configuration file {filename}: {e}")
+        sys.exit(1)
+
+
+def __config_options(config: Element) -> dict:
+    """
+    Get the pyapi options present in a <clixon-config> element.
+
+    :param config: The <clixon-config> element
+    :type config: Element
+    :return: Option values keyed by option name
+    :rtype: dict
+
+    """
+
+    values = {}
+    for name in CONFIG_OPTIONS:
+        elements = config.get_elements(name)
+        if elements:
+            values[name] = elements[-1].cdata
+    return values
+
+
+def __parse_config(
+    configfile: str, argname: Optional[bool] = "", configdir: Optional[str] = None
+) -> tuple:
+    """
+    Parse configuration file and configuration directory.
+
+    The configuration directory is given by configdir, or else by
+    CLICON_CONFIGDIR in the main configuration file. If given, all files
+    ending with .xml in the directory are loaded alphabetically after the
+    main configuration file, and their values overwrite earlier values.
 
     :param configfile: Configuration file
     :type configfile: str
     :param argname: Argument name
     :type argname: str
+    :param configdir: Configuration directory, overrides CLICON_CONFIGDIR
+    :type configdir: str
     :return: Tuple with configuration
     :rtype: tuple
 
@@ -56,21 +111,37 @@ def __parse_config(configfile: str, argname: Optional[bool] = "") -> tuple:
             )
         configfile = "/usr/local/etc/clixon/controller.xml"
 
-    config = parser.parse_file(configfile)
+    config = __read_config_file(configfile)
+    values = __config_options(config)
 
-    try:
-        config = config.clixon_config
+    # CLICON_CONFIGDIR is only read from the main configuration file
+    if configdir is None:
+        elements = config.get_elements("CLICON_CONFIGDIR")
+        if elements:
+            configdir = elements[0].cdata
 
-        sockpath = config.CLICON_SOCK.cdata
-        modulepath = config.CONTROLLER_PYAPI_MODULE_PATH.cdata
-        modulefilter = config.CONTROLLER_PYAPI_MODULE_FILTER.cdata
-        pidfile = config.CONTROLLER_PYAPI_PIDFILE.cdata
-    except AttributeError as e:
-        print(f"Could not parse confiuguration file: {e}")
+    if configdir:
+        if not os.path.isdir(configdir):
+            print(f"Configuration directory {configdir} does not exist")
+            sys.exit(1)
+        # Files are loaded alphabetically, later values overwrite earlier
+        for filename in sorted(os.listdir(configdir)):
+            path = os.path.join(configdir, filename)
+            if not filename.endswith(".xml") or not os.path.isfile(path):
+                continue
+            values.update(__config_options(__read_config_file(path)))
 
+    missing = [name for name in CONFIG_OPTIONS if name not in values]
+    if missing:
+        print(f"Could not parse configuration file: missing {', '.join(missing)}")
         sys.exit(1)
 
-    return sockpath, [modulepath], modulefilter, pidfile
+    return (
+        values["CLICON_SOCK"],
+        [values["CONTROLLER_PYAPI_MODULE_PATH"]],
+        values["CONTROLLER_PYAPI_MODULE_FILTER"],
+        values["CONTROLLER_PYAPI_PIDFILE"],
+    )
 
 
 global_args = {}
@@ -98,6 +169,11 @@ def parse_args(cli_args: Optional = None) -> tuple:
     parser = argparse.ArgumentParser(description="clixon PyAPI")
     parser.add_argument(
         "-f", "--configfile", help="Clixon controller configuration file"
+    )
+    parser.add_argument(
+        "-E",
+        "--configdir",
+        help="Clixon configuration directory, overrides CLICON_CONFIGDIR",
     )
     parser.add_argument("-m", "--modulepaths", action="append", help="Modules path")
     parser.add_argument(
@@ -147,7 +223,9 @@ def parse_args(cli_args: Optional = None) -> tuple:
         sys.exit(0)
 
     if args.configfile:
-        sockpath, conf_mpath, modulefilter, pidfile = __parse_config(args.configfile)
+        sockpath, conf_mpath, modulefilter, pidfile = __parse_config(
+            args.configfile, configdir=args.configdir
+        )
         args.sockpath = sockpath
 
         if conf_mpath:
