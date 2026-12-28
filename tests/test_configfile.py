@@ -132,3 +132,50 @@ def test_args_parse_config():
     assert modulepath == ["modules path"]
     assert modulefilter == "filter"
     assert pidfile == "pidfile"
+
+
+def test_parse_configdir(tmp_path):
+    """
+    Test that options in CLICON_CONFIGDIR are loaded alphabetically after the
+    main config file, that later values overwrite earlier, and that only
+    files ending with .xml are read.
+    """
+
+    configdir = tmp_path / "config.d"
+    configdir.mkdir()
+    (tmp_path / "main.xml").write_text(f"""
+<clixon-config xmlns="http://clicon.org/config">
+  <CLICON_CONFIGDIR>{configdir}</CLICON_CONFIGDIR>
+  <CLICON_SOCK>/usr/local/var/controller.sock</CLICON_SOCK>
+</clixon-config>""")
+    (configdir / "a.xml").write_text("""
+<clixon-config xmlns="http://clicon.org/config">
+  <CONTROLLER_PYAPI_MODULE_PATH>modules path</CONTROLLER_PYAPI_MODULE_PATH>
+  <CONTROLLER_PYAPI_MODULE_FILTER>filter a</CONTROLLER_PYAPI_MODULE_FILTER>
+  <CONTROLLER_PYAPI_PIDFILE>pidfile</CONTROLLER_PYAPI_PIDFILE>
+</clixon-config>""")
+    (configdir / "b.xml").write_text("""
+<clixon-config xmlns="http://clicon.org/config">
+  <CONTROLLER_PYAPI_MODULE_FILTER>filter b</CONTROLLER_PYAPI_MODULE_FILTER>
+</clixon-config>""")
+    (configdir / "c.xml~").write_text("not xml")
+
+    sockpath, modulepath, modulefilter, pidfile = __parse_config(
+        str(tmp_path / "main.xml"))
+
+    assert sockpath == "/usr/local/var/controller.sock"
+    assert modulepath == ["modules path"]
+    assert modulefilter == "filter b"
+    assert pidfile == "pidfile"
+
+
+def test_parse_configdir_missing(tmp_path):
+    """
+    Test that a configuration directory that does not exist is an error.
+    """
+
+    (tmp_path / "main.xml").write_text(config_xml)
+
+    with pytest.raises(SystemExit):
+        __parse_config(str(tmp_path / "main.xml"),
+                       configdir=str(tmp_path / "nonexistent"))

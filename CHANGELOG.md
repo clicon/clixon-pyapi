@@ -52,6 +52,12 @@
   SERVICE_NAMESPACES = {"ifc": "urn:ietf:params:xml:ns:yang:ietf-interfaces"}
   SERVICE_DEPTH = 2
   ```
+* Support for Clixon configuration directories
+  ([#27](https://github.com/clicon/clixon-pyapi/issues/27)).
+  * All `.xml` files in `CLICON_CONFIGDIR` are loaded alphabetically after
+    the main configuration file, and later values overwrite earlier ones.
+  * New `-E, --configdir <dir>` option overrides `CLICON_CONFIGDIR`, as in
+    Clixon.
 
 ## 1.9.0
 6 October 2026
