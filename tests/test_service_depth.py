@@ -72,7 +72,7 @@ def test_get_root_without_services(fake_socket):
     fake_socket["replies"] = [FILTERED_REPLY]
     cd = make_clixon()
 
-    root = cd.get_root(xpath="/", depth=2)
+    root = cd.get_root(xpath="/", depth=2, include_services=False)
 
     assert len(fake_socket["sent"]) == 1
     assert 'cl:depth="2"' in fake_socket["sent"][0]
@@ -116,14 +116,14 @@ def test_get_root_include_services_none_configured(fake_socket):
 
 
 def test_module_root_no_attributes(fake_socket):
-    fake_socket["replies"] = [FILTERED_REPLY]
+    fake_socket["replies"] = [SERVICES_REPLY, FILTERED_REPLY]
     module = SimpleNamespace(__name__="m")
 
     _get_module_root(make_clixon(), module)
 
-    assert len(fake_socket["sent"]) == 1
-    assert "depth" not in fake_socket["sent"][0]
-    assert 'nc:select="/"' in fake_socket["sent"][0]
+    assert len(fake_socket["sent"]) == 2
+    assert "depth" not in fake_socket["sent"][1]
+    assert 'nc:select="/"' in fake_socket["sent"][1]
 
 
 def test_module_root_depth_only(fake_socket):
@@ -216,7 +216,7 @@ TRUNCATED_REPLY = (
 def test_get_root_reply_without_data(fake_socket):
     fake_socket["replies"] = [NO_DATA_REPLY]
 
-    root = make_clixon().get_root(depth=0)
+    root = make_clixon().get_root(depth=0, include_services=False)
 
     assert root.get_name() == "data"
     assert root.get_elements() == []
@@ -251,7 +251,7 @@ def test_rpc_config_set_without_modified_only_sends_all(fake_socket):
     from clixon.netconf import rpc_config_set
 
     fake_socket["replies"] = [TRUNCATED_REPLY]
-    root = make_clixon().get_root()
+    root = make_clixon().get_root(include_services=False)
 
     assert "nacm" in rpc_config_set(root).dumps()
 
